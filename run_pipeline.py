@@ -4,6 +4,8 @@ import logging
 import sys
 from pathlib import Path
 
+from src.loaders import SUPPORTED_FORMATS
+
 # Setup logging
 logging.basicConfig(
     level=logging.INFO,
@@ -12,43 +14,109 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def run_pipeline(file_path, query="what is this about", top_k=3):
+def validate_file(file_path: str) -> bool:
+    """Validate file exists and is supported.
+
+    Args:
+        file_path: Path to check
+
+    Returns:
+        True if file is valid
+
+    Raises:
+        FileNotFoundError: If file doesn't exist
+        ValueError: If file format not supported
     """
-    Run complete pipeline on a document.
+    path = Path(file_path)
+
+    if not path.exists():
+        raise FileNotFoundError(f"File not found: {file_path}")
+
+    ext = path.suffix.lower()
+    if ext not in SUPPORTED_FORMATS:
+        supported = ", ".join(SUPPORTED_FORMATS.keys())
+        raise ValueError(
+            f"Unsupported format: {ext}. " f"Supported: {supported}"
+        )
+
+    return True
+
+
+def get_chunking_params(file_type: str) -> dict:
+    """Get optimal chunking parameters by file type.
+
+    Args:
+        file_type: Type of file (pdf, txt, csv, etc)
+
+    Returns:
+        Dictionary with chunk_size and overlap
+    """
+    defaults = {
+        "pdf": {"chunk_size": 1000, "overlap": 200},
+        "txt": {"chunk_size": 1000, "overlap": 200},
+        "csv": {"chunk_size": 500, "overlap": 50},
+        "docx": {"chunk_size": 1000, "overlap": 200},
+        "html": {"chunk_size": 800, "overlap": 150},
+    }
+    return defaults.get(file_type, {"chunk_size": 1000, "overlap": 200})
+
+
+def run_pipeline(file_path, query="what is this about", top_k=3):
+    """Run complete pipeline on any document type dynamically.
 
     Args:
         file_path: Path to document file
         query: Search query
         top_k: Number of results to return
+
+    Returns:
+        List of Document objects or None on error
     """
     from src.chunking import chunk_documents
-    from src.loaders import load_document
+    from src.loaders import SUPPORTED_FORMATS, load_document
     from src.retrieval import retrieve
 
     print("\n" + "=" * 70)
     print(f"FILE: {file_path}")
     print("=" * 70)
 
-    # Step 1: Load
+    # Get file type
+    ext = Path(file_path).suffix.lower()
+    file_type = SUPPORTED_FORMATS.get(ext, "unknown")
+    print(f"[*] File type: {file_type.upper()}")
+
+    # Step 1: Load document
     print("\n[1/3] Loading document...")
     try:
         documents = load_document(file_path)
         print(f"✓ Loaded {len(documents)} document(s)")
-        print(f"  Content size: {len(documents[0].page_content)} chars")
+        total_chars = sum(len(doc.page_content) for doc in documents)
+        print(f"  Total content size: {total_chars:,} chars")
     except Exception as e:
         print(f"✗ Error loading: {e}")
+        logger.error(f"Load error for {file_path}: {e}", exc_info=True)
         return None
 
-    # Step 2: Chunk
+    # Step 2: Chunk documents
     print("\n[2/3] Chunking document...")
     try:
-        chunks = chunk_documents(documents, chunk_size=1000, overlap=200)
+        chunking_params = get_chunking_params(file_type)
+        chunks = chunk_documents(
+            documents,
+            chunk_size=chunking_params["chunk_size"],
+            overlap=chunking_params["overlap"],
+        )
         print(f"✓ Created {len(chunks)} chunks")
+        print(
+            f"  (chunk_size={chunking_params['chunk_size']}, "
+            f"overlap={chunking_params['overlap']})"
+        )
     except Exception as e:
         print(f"✗ Error chunking: {e}")
+        logger.error(f"Chunking error: {e}", exc_info=True)
         return None
 
-    # Step 3: Retrieve
+    # Step 3: Retrieve relevant chunks
     print(f"\n[3/3] Retrieving (Query: '{query}')...")
     try:
         results = retrieve(query, chunks, top_k=top_k)
@@ -56,15 +124,14 @@ def run_pipeline(file_path, query="what is this about", top_k=3):
 
         print("\n" + "-" * 70)
         for i, result in enumerate(results, 1):
+            preview = result.page_content[:150].replace("\n", " ")
             print(f"\nResult {i}:")
-            print(f"Content: {result.page_content[:200]}...")
-            print(f"Metadata: {result.metadata}")
+            print(f"  Preview: {preview}...")
+            print(f"  Metadata: {result.metadata}")
 
     except Exception as e:
         print(f"✗ Error retrieving: {e}")
-        import traceback
-
-        traceback.print_exc()
+        logger.error(f"Retrieval error: {e}", exc_info=True)
         return None
 
     print("\n" + "=" * 70)
@@ -78,11 +145,13 @@ if __name__ == "__main__":
     print("\n" + "=" * 70)
     print("INTERACTIVE DOCUMENT PROCESSING PIPELINE")
     print("=" * 70)
+    supported = ", ".join(SUPPORTED_FORMATS.keys())
+    print(f"Supported formats: {supported}")
 
     # Get file path from user
     while True:
         file_path = input(
-            "\nEnter the file path to process (or 'quit' to exit): "
+            "\nEnter file path to process (or 'quit' to exit): "
         ).strip()
 
         if file_path.lower() == "quit":
@@ -90,21 +159,20 @@ if __name__ == "__main__":
             sys.exit(0)
 
         if not file_path:
-            print("✗ File path cannot be empty. Please try again.")
+            print("✗ File path cannot be empty.")
             continue
 
-        if not Path(file_path).exists():
-            print(f"✗ File not found: {file_path}")
-            print("Please provide a valid file path.")
+        try:
+            validate_file(file_path)
+            break
+        except (FileNotFoundError, ValueError) as e:
+            print(f"✗ {e}")
             continue
-
-        break
 
     # Get query from user
     while True:
         query = input(
-            "\nEnter your search query "
-            "(or press Enter for default 'what is this about'): "
+            "\nEnter search query " "(or press Enter for default): "
         ).strip()
 
         if not query:
@@ -116,14 +184,14 @@ if __name__ == "__main__":
     while True:
         try:
             top_k_input = input(
-                "\nEnter number of results to retrieve (default: 3): "
+                "\nNumber of results to retrieve (default 3): "
             ).strip()
             if not top_k_input:
                 top_k = 3
             else:
                 top_k = int(top_k_input)
                 if top_k < 1:
-                    print("✗ Please enter a number greater than 0.")
+                    print("✗ Please enter a number > 0.")
                     continue
             break
         except ValueError:
@@ -137,7 +205,7 @@ if __name__ == "__main__":
 
     results = run_pipeline(file_path, query, top_k)
 
-    # Display results in detail
+    # Display detailed results
     if results:
         print("\n" + "=" * 70)
         print("RETRIEVED CHUNKS DETAILS")
@@ -147,7 +215,7 @@ if __name__ == "__main__":
             print(f"\n{'─' * 70}")
             print(f"CHUNK {i}")
             print(f"{'─' * 70}")
-            print(f"\nContent:\n{result.page_content}")
+            print(f"Content:\n{result.page_content}")
             print(f"\nMetadata: {result.metadata}")
 
     print("\n" + "=" * 70)
