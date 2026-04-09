@@ -1,0 +1,69 @@
+"""
+Configuration file for document processing pipeline.
+This file manages dependencies, loaders, and parser settings.
+"""
+
+# Document loaders configuration (LangChain only)
+loaders:
+  pdf:
+    type: "pymupdf4llm"  # Options: "pymupdf4llm", "unstructured"
+    parameters:
+      extract_images: true
+      extract_tables: true
+  
+  txt:
+    type: "textloader"  # Options: "textloader", "unstructured"
+    parameters:
+      encoding: "utf-8"
+  
+  csv:
+    type: "csvloader"  # Options: "csvloader", "unstructured"
+    parameters:
+      encoding: "utf-8"
+  
+  html:
+    type: "beautifulsoup"  # Options: "beautifulsoup", "unstructured"
+    parameters:
+      tag: "section"
+  
+  doc:
+    type: "unstructured"  # Options: "unstructured", "docx"
+    parameters:
+      mode: "elements"
+
+# Chunking configuration
+chunking:
+  type: "recursive"  # Options: "recursive", "semantic"
+  
+  recursive:
+    chunk_size: 1000
+    chunk_overlap: 200
+    separators:
+      - "\n\n"
+      - "\n"
+      - " "
+      - ""
+  
+  semantic:
+    chunk_size: 500
+    chunk_overlap: 100
+    similarity_threshold: 0.8
+
+# Parser configuration
+parser:
+  enable_metadata: true
+  clean_content: true
+  preserve_structure: true
+
+# Retrieval configuration
+retrieval:
+  method: "semantic"
+  similarity_threshold: 0.7
+  top_k_results: 5
+  embeddings_model: "sentence-transformers/all-MiniLM-L6-v2"
+
+# Logging configuration
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "logs/document_processor.log"
