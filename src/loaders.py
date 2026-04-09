@@ -4,15 +4,15 @@ import logging
 from pathlib import Path
 from typing import List, Optional
 
-from langchain_core.documents import Document
 from langchain_community.document_loaders import (
     BSHTMLLoader,
     CSVLoader,
     TextLoader,
-    UnstructuredWordDocumentLoader,
     UnstructuredFileLoader,
     UnstructuredHTMLLoader,
+    UnstructuredWordDocumentLoader,
 )
+from langchain_core.documents import Document
 
 from src.utils import load_config
 

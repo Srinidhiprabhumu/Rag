@@ -21,8 +21,8 @@ def run_pipeline(file_path, query="what is this about", top_k=3):
         query: Search query
         top_k: Number of results to return
     """
-    from src.loaders import load_document
     from src.chunking import chunk_documents
+    from src.loaders import load_document
     from src.retrieval import retrieve
 
     print("\n" + "=" * 70)

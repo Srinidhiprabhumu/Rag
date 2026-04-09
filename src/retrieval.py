@@ -4,10 +4,9 @@ import logging
 from typing import List
 
 import numpy as np
-from sklearn.metrics.pairwise import cosine_similarity
-
 from langchain_core.documents import Document
 from langchain_huggingface import HuggingFaceEmbeddings
+from sklearn.metrics.pairwise import cosine_similarity
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +18,8 @@ def retrieve(
     top_k: int = 5,
 ) -> List[Document]:
     """
-    Retrieve most relevant documents for a query using embeddings and cosine similarity.
+    Retrieve most relevant documents for a query using embeddings
+    and cosine similarity.
 
     Args:
         query: Search query
