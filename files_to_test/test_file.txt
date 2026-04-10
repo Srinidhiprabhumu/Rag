@@ -1,0 +1,16 @@
+This is a test document about machine learning.
+
+Machine learning is a subset of artificial intelligence that focuses on the ability
+of computers to learn from data without being explicitly programmed.
+
+There are three main types of machine learning:
+1. Supervised Learning - Learning from labeled data
+2. Unsupervised Learning - Finding patterns in unlabeled data
+3. Reinforcement Learning - Learning through interaction with environment
+
+Applications of machine learning include:
+- Image recognition
+- Natural language processing
+- Recommendation systems
+- Autonomous vehicles
+- Medical diagnosis

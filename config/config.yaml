@@ -1,13 +1,28 @@
 # Configuration file for document processing pipeline.
 # This file manages dependencies, loaders, and parser settings.
 
-# Document loaders configuration (PDF only - LangChain)
 loaders:
   pdf:
-    type: "pymupdf4llm"  # Options: "pymupdf4llm", "unstructured"
+    type: "pymupdf4llm"  # Options: "pymupdf4llm", "pymupdf"
     parameters:
       extract_images: true
       extract_tables: true
+  docx:
+    type: "unstructured"  # Document DOCX loader
+    parameters:
+      preserve_formatting: true
+  txt:
+    type: "textloader"  # LangChain TextLoader
+    parameters:
+      encoding: "utf-8"
+  csv:
+    type: "csvloader"  # LangChain CSVLoader
+    parameters:
+      delimiter: ","
+  html:
+    type: "webbaseloader"  # LangChain WebBaseLoader
+    parameters:
+      parse_links: true
 
 # Chunking configuration
 chunking:
